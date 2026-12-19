@@ -219,6 +219,13 @@ const Env = z
 
     DRY_RUN: boolEnv(false),
 
+    // Exit (and let the orchestrator restart us) after this many seconds with
+    // no completed block cycle. One hung await inside a cycle holds the global
+    // busy flag and silently drops every later block: 2026-12-14 that froze all
+    // vaults for 4.5 days with the container "Running". Must exceed the longest
+    // legitimate cycle (a re-anchor is several txs x CONFIRMATIONS). 0 = off.
+    STALL_EXIT_SECS: z.coerce.number().int().min(0).default(900),
+
     // --- status listener (read-only, stack overlay only; 0 = off) ---
     // GET-only node:http on STATUS_PORT serving a memory snapshot + the parsed
     // cycle records. Never publish the port and never put the keeper on the
@@ -328,6 +335,7 @@ export const GLOBAL_KEYS = [
   'GAS_PRICE_MARKUP_PCT',
   'GAS_FLOOR_WEI',
   'DRY_RUN',
+  'STALL_EXIT_SECS',
   'STARTUP_LOOKBACK_BLOCKS',
   'INDEXER_URL',
   'INDEXER_TIMEOUT_MS',

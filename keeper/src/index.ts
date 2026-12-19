@@ -12,6 +12,7 @@ import { initialState, startKeeper } from './keeper';
 import { log } from './log';
 import { startStatus, status } from './status';
 import { isMmFeed } from './oracle';
+import { Watchdog, liveness } from './watchdog';
 
 async function main(): Promise<void> {
   installProcessHandlers();
@@ -20,6 +21,11 @@ async function main(): Promise<void> {
   // error, and half a keeper is worse than none. Runtime errors are the
   // opposite — per vault and non-fatal (see startKeeper).
   const { global, vaults: cfgs } = loadKeeperConfig();
+
+  // armed before the first RPC call: a startup that hangs is a stall too
+  liveness.install(new Watchdog({ stallSecs: global.STALL_EXIT_SECS })).start();
+  liveness.at('startup');
+
   const chain = createChain(global);
 
   // Measured once, shared: only used to translate the deprecated DWELL_BLOCKS.
@@ -38,6 +44,7 @@ async function main(): Promise<void> {
   }
 
   await startKeeper(chain, vaults);
+  liveness.progress();
 
   // after the block subscription, and never fatal: no listener is a working
   // keeper, a keeper that will not start is not
@@ -54,6 +61,7 @@ function globalBanner(cfg: GlobalConfig, vaultCount: number, blockTimeSecs: numb
   log(`  gas          limit ${cfg.GAS_LIMIT}, +${cfg.GAS_PRICE_MARKUP_PCT}% over eth_gasPrice, floor ${cfg.GAS_FLOOR_WEI} wei`);
   log(`  tx           ${cfg.CONFIRMATIONS} confirmations, poll ${cfg.POLL_INTERVAL_MS}ms, lookback ${cfg.STARTUP_LOOKBACK_BLOCKS} blocks`);
   log(`  indexer      ${cfg.INDEXER_URL ?? 'off'}`);
+  log(`  watchdog     ${cfg.STALL_EXIT_SECS ? `exit after ${cfg.STALL_EXIT_SECS}s without a completed cycle` : 'OFF — a wedged cycle will hang the keeper silently'}`);
   log(`  status       ${cfg.STATUS_PORT ? `:${cfg.STATUS_PORT} (overlay only)` : 'off'}`);
   log(`  mode         ${cfg.DRY_RUN ? 'DRY_RUN (no tx)' : 'LIVE'}`);
 }
