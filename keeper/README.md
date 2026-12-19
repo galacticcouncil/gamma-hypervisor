@@ -149,6 +149,7 @@ fire, push the pool price with a large swap, then wait `DWELL_SECS`.
 | `POLL_INTERVAL_MS` | `2000` | block poll interval |
 | `STARTUP_LOOKBACK_BLOCKS` | `50000` | how far back to find the last rebalance on start |
 | `DRY_RUN` | `false` | decide + log, never send |
+| `STALL_EXIT_SECS` | `900` | exit (so swarm restarts it) when no block cycle has completed for this long; the log line names the call it hung in. `0` = off |
 | **status listener** | | |
 | `STATUS_PORT` | `0` | read-only listener, `0` = off; overlay only, never publish a port or put the keeper on `gateway` |
 | `STATUS_HOST` | `0.0.0.0` | bind address — the overlay bounds the exposure, not this |
@@ -335,7 +336,7 @@ error — two contexts on one vault would race each other for the signer's nonce
 
 **Global** (one signer, one connection, one process): `RPC_URL`, `PRIVATE_KEY`,
 `POLL_INTERVAL_MS`, `CONFIRMATIONS`, `GAS_LIMIT`, `GAS_PRICE_MARKUP_PCT`,
-`GAS_FLOOR_WEI`, `DRY_RUN`, `STARTUP_LOOKBACK_BLOCKS`, `INDEXER_URL`,
+`GAS_FLOOR_WEI`, `DRY_RUN`, `STALL_EXIT_SECS`, `STARTUP_LOOKBACK_BLOCKS`, `INDEXER_URL`,
 `INDEXER_TIMEOUT_MS`, `MM_DATA_PROVIDER`. Setting one of these inside a vault
 object is an error, not a silent no-op.
 

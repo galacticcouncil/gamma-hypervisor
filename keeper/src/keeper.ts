@@ -20,6 +20,7 @@ import { isReservePaused } from './moneyMarket';
 import { blankState, type KeeperState } from './state';
 import { bandMultForRegime, nextRegime, type Regime } from './regime';
 import { log } from './log';
+import { liveness } from './watchdog';
 import { status } from './status';
 
 export type { KeeperState } from './state';
@@ -164,12 +165,16 @@ export async function startKeeper(chain: Chain, vaults: VaultCtx[]): Promise<voi
     // ethers dispatches this listener from a setTimeout with no catch, so a
     // throw here would be an unhandled rejection and a restart
     status.head(blockNumber, busy);
+    liveness.head(blockNumber);
     if (busy) return; // never pipeline two rebalances; one confirms before the next block is evaluated
     busy = true;
+    let completed = false;
     try {
+      liveness.at(`#${blockNumber} getBlock`);
       const block = await chain.provider.getBlock(blockNumber);
       status.cycleStart(blockNumber, block?.timestamp ?? null);
       for (const v of vaults) {
+        liveness.at(`#${blockNumber} ${v.tag}`);
         // A runtime failure is per vault and non-fatal: one unhealthy pool must
         // not stop the others from being kept. (Config errors are the opposite
         // — they are fatal, at startup, in loadKeeperConfig.)
@@ -179,11 +184,15 @@ export async function startKeeper(chain: Chain, vaults: VaultCtx[]): Promise<voi
           v.log(`#${blockNumber} error: ${e?.message ?? e}`);
         }
       }
+      completed = true;
     } catch (e: any) {
       log(`#${blockNumber} error: ${e?.message ?? e}`);
     } finally {
       busy = false;
       status.cycleEnd(blockNumber);
+      // a cycle that threw (e.g. getBlock failing every block) is not progress:
+      // a keeper that errors forever is as stuck as one that hangs
+      if (completed) liveness.progress(blockNumber);
     }
   });
 
